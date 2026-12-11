@@ -26,19 +26,19 @@
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/screen1.png" width="240" alt="Дашборд PulseFlow" />
+      <img src="docs/screenshots/screen1.jpg" width="240" alt="Дашборд PulseFlow" />
       <br />
       <sub><b>Дашборд</b><br />серия, чекины и прогресс</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/screen2.png" width="240" alt="Карта активности PulseFlow" />
+      <img src="docs/screenshots/screen2.jpg" width="240" alt="Диалог добавления привычки" />
       <br />
-      <sub><b>Активность</b><br />тепловая карта и динамика</sub>
+      <sub><b>Новая привычка</b><br />название, категория и время</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/screen3.png" width="240" alt="Привычки PulseFlow" />
+      <img src="docs/screenshots/screen3.jpg" width="240" alt="Достижения и экспорт данных" />
       <br />
-      <sub><b>Привычки</b><br />список и ежедневные отметки</sub>
+      <sub><b>Достижения</b><br />прогресс и экспорт в JSON</sub>
     </td>
   </tr>
 </table>
