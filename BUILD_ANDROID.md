@@ -103,8 +103,8 @@ Gradle не может удалить временные каталоги.
 Быстрое решение — собрать копию проекта вне OneDrive:
 
 ```powershell
-$src = "C:\Users\User\OneDrive\Desktop\app1\pulseflow"
-$dst = "C:\Users\User\AppData\Local\Temp\opencode\pulseflow-build"
+$src = "C:\path\to\pulseflow"
+$dst = Join-Path $env:TEMP "pulseflow-build"
 robocopy $src $dst /E /XD build .venv __pycache__ dist .gradle
 Push-Location "$dst\android"
 .\gradlew.bat assembleRelease --no-daemon
