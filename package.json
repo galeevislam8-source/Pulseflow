@@ -1,0 +1,27 @@
+{
+  "name": "pulseflow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PulseFlow — офлайн-трекер привычек (Capacitor + Android)",
+  "main": "index.js",
+  "scripts": {
+    "css:build": "tailwindcss -i ./src/tailwind.css -o ./www/assets/tailwind.css --minify",
+    "cap:sync": "cap sync android",
+    "android:release": "cd android && gradlew.bat assembleRelease"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "lucide": "^1.87.0"
+  }
+}

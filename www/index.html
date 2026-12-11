@@ -1,0 +1,2385 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <title>PulseFlow — трекер привычек</title>
+  <meta name="description" content="PulseFlow — минималистичный трекер привычек в стиле Bento UI: серия, карта активности, история и профиль." />
+
+  <link rel="stylesheet" href="./assets/fonts.css" />
+  <link rel="stylesheet" href="./assets/tailwind.css" />
+
+  <script src="./assets/lucide.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --heat-size: 13px;
+      --heat-gap: 4px;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: #000000;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      padding-bottom: env(safe-area-inset-bottom);
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Поля ввода остаются выделяемыми */
+    input,
+    textarea,
+    select,
+    [contenteditable="true"] {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    /* Безопасный отступ сверху под системную строку состояния */
+    .app-shell {
+      padding-top: max(16px, env(safe-area-inset-top));
+    }
+
+    @media (min-width: 1024px) {
+      .app-shell {
+        padding-top: max(32px, env(safe-area-inset-top));
+      }
+    }
+
+    /* Плавающий док: фиксирован к экрану и не исчезает при прокрутке */
+    .app-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      z-index: 40;
+      display: flex;
+      justify-content: center;
+      padding: 0 1rem;
+      pointer-events: none;
+      transform: translateZ(0);
+      will-change: transform;
+    }
+
+    .app-dock > div {
+      pointer-events: auto;
+    }
+
+    ::selection {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+
+    /* Bento-карточка */
+    .bento {
+      position: relative;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      background-color: #121214;
+      background-image:
+        radial-gradient(120% 120% at 20% 0%, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 55%),
+        radial-gradient(100% 100% at 100% 100%, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0) 50%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.04),
+        0 30px 80px -60px rgba(0, 0, 0, 1);
+      transition: border-color 0.25s ease, background-color 0.25s ease;
+    }
+
+    .bento:hover {
+      border-color: rgba(255, 255, 255, 0.09);
+    }
+
+    /* Вкладки */
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+      animation: fade-in 0.35s ease-out both;
+    }
+
+    /* Кнопки */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      border-radius: 9999px;
+      background: #ffffff;
+      color: #000000;
+      padding: 0.7rem 1.15rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      box-shadow: 0 10px 40px -12px rgba(255, 255, 255, 0.35);
+      transition: background-color 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover {
+      background: #e4e4e7;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.03);
+      color: #d4d4d8;
+      padding: 0.7rem 1.15rem;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn-ghost:hover {
+      border-color: rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.07);
+      color: #ffffff;
+    }
+
+    .btn-ghost:disabled,
+    .btn-primary:disabled {
+      cursor: wait;
+      opacity: 0.6;
+    }
+
+    /* Поля ввода */
+    .field {
+      width: 100%;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+      color: #fafafa;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .field::placeholder {
+      color: #52525b;
+    }
+
+    .field:focus {
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.045);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+    }
+
+    .field-label {
+      display: block;
+      margin-bottom: 0.5rem;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: #71717a;
+    }
+
+    /* Огонёк */
+    .flame-active {
+      color: #ffffff;
+      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.45));
+      animation: flame-pulse 2.2s ease-in-out infinite;
+    }
+
+    .flame-idle {
+      color: #3f3f46;
+      filter: none;
+      animation: none;
+    }
+
+    .flame-chip.is-lit {
+      border-color: rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.06);
+      box-shadow: 0 0 34px -14px rgba(255, 255, 255, 0.55);
+    }
+
+    /* Круглый чекбокс */
+    .round-check {
+      position: relative;
+      display: grid;
+      height: 22px;
+      width: 22px;
+      flex: none;
+      place-items: center;
+      border-radius: 9999px;
+      border: 1.5px solid #3f3f46;
+      background: rgba(255, 255, 255, 0.02);
+      transition: all 0.18s ease;
+    }
+
+    .round-check svg {
+      height: 12px;
+      width: 12px;
+      color: #000000;
+      opacity: 0;
+      transform: scale(0.55);
+      transition: all 0.18s ease;
+    }
+
+    .task-row:hover .round-check {
+      border-color: #71717a;
+    }
+
+    input:checked + .round-check {
+      border-color: #ffffff;
+      background: #ffffff;
+      box-shadow: 0 0 18px -3px rgba(255, 255, 255, 0.55);
+    }
+
+    input:checked + .round-check svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    input:checked ~ .task-body .task-title {
+      color: #71717a;
+      text-decoration: line-through;
+      text-decoration-color: rgba(161, 161, 170, 0.5);
+      text-decoration-thickness: 1.5px;
+    }
+
+    input:checked ~ .task-body {
+      opacity: 0.62;
+    }
+
+    /* Тепловая карта */
+    .heat-cell {
+      display: inline-block;
+      width: var(--heat-size);
+      height: var(--heat-size);
+      flex: none;
+      border-radius: 4px;
+      background: #1f1f23;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .heat-cell:hover {
+      transform: scale(1.35);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
+      z-index: 2;
+    }
+
+    .heat-empty {
+      background: transparent;
+      box-shadow: none;
+      pointer-events: none;
+    }
+
+    .heat-0 { background: #1f1f23; }
+    .heat-1 { background: #52525b; }
+    .heat-2 { background: #a1a1aa; }
+    .heat-3 { background: #d4d4d8; box-shadow: 0 0 8px rgba(255, 255, 255, 0.18); }
+    .heat-4 { background: #ffffff; box-shadow: 0 0 10px rgba(255, 255, 255, 0.55), 0 0 22px rgba(255, 255, 255, 0.18); }
+
+    .heat-grid {
+      display: flex;
+      gap: var(--heat-gap);
+    }
+
+    .heat-week {
+      display: flex;
+      flex-direction: column;
+      gap: var(--heat-gap);
+    }
+
+    #heatmapWeekdays span {
+      height: var(--heat-size);
+      line-height: var(--heat-size);
+    }
+
+    .heat-scroll {
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: #27272a transparent;
+    }
+
+    /* Активные состояния кнопок */
+    .dock-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      border-radius: 9999px;
+      padding: 0.7rem 1.1rem;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: #a1a1aa;
+      transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .dock-tab:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .dock-tab.is-active {
+      color: #000000;
+      background: #ffffff;
+      box-shadow: 0 10px 30px -12px rgba(255, 255, 255, 0.55);
+    }
+
+    .period-btn,
+    .filter-btn {
+      border-radius: 9999px;
+      padding: 0.42rem 0.8rem;
+      font-size: 11px;
+      font-weight: 500;
+      color: #71717a;
+      transition: color 0.2s ease, background-color 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .period-btn:hover,
+    .filter-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .period-btn.is-active,
+    .filter-btn.is-active {
+      color: #000000;
+      background: #ffffff;
+    }
+
+    .delete-action {
+      opacity: 0.35;
+      transition: opacity 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .group:hover .delete-action,
+    .delete-action:focus-visible {
+      opacity: 1;
+    }
+
+    /* Скроллбары */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: #27272a;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    #particles {
+      width: 100%;
+      height: 100%;
+      opacity: 0.75;
+    }
+
+    @media (max-width: 640px) {
+      :root {
+        --heat-size: 11px;
+        --heat-gap: 3px;
+      }
+
+      .dock-tab {
+        padding: 0.68rem 0.95rem;
+        font-size: 12px;
+      }
+
+      .dock-tab span {
+        display: none;
+      }
+
+      .dock-tab.is-active span {
+        display: inline;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body class="relative min-h-screen overflow-x-hidden bg-black font-sans text-zinc-200 antialiased">
+  <!-- Фон: частицы и мягкие световые пятна -->
+  <canvas id="particles" class="pointer-events-none fixed inset-0 z-0" aria-hidden="true"></canvas>
+  <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.06),transparent_55%)]"></div>
+    <div class="absolute -left-40 top-1/3 h-[28rem] w-[28rem] rounded-full bg-white/[0.025] blur-[130px]"></div>
+    <div class="absolute -right-32 bottom-0 h-[26rem] w-[26rem] rounded-full bg-white/[0.02] blur-[120px]"></div>
+  </div>
+
+  <div class="app-shell relative z-10 mx-auto w-full max-w-6xl px-4 pb-32 sm:px-6 lg:px-8">
+    <!-- Шапка -->
+    <header class="mb-6 flex items-center justify-between gap-3">
+      <!-- Логотип приложения -->
+      <div
+        class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-black shadow-white-glow"
+        aria-hidden="true"
+      >
+        <i data-lucide="activity" class="h-7 w-7"></i>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <!-- Индикатор огонька дня -->
+        <button
+          id="headerFlame"
+          type="button"
+          class="flame-chip inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-2 transition"
+          title="Выполните задачу, чтобы зажечь огонёк"
+        >
+          <span id="headerFlameIcon" class="flame-idle grid h-6 w-6 place-items-center">
+            <i data-lucide="flame" class="h-4 w-4"></i>
+          </span>
+          <span id="headerFlameText" class="font-mono text-[10px] text-zinc-500">не зажжён</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Ошибка загрузки API -->
+    <div id="apiError" class="mb-5 hidden items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-zinc-300">
+      <span class="flex items-center gap-2.5">
+        <i data-lucide="wifi-off" class="h-4 w-4 shrink-0 text-zinc-400"></i>
+        <span id="apiErrorText">Не удалось загрузить данные дашборда.</span>
+      </span>
+      <button
+        id="retryBtn"
+        type="button"
+        class="shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/[0.12]"
+      >
+        Повторить
+      </button>
+    </div>
+
+    <main>
+      <!-- ================= ДАШБОРД ================= -->
+      <section id="tab-dashboard" class="tab-panel" aria-label="Дашборд">
+        <!-- Компактная статистика -->
+        <section class="mb-4 grid grid-cols-3 gap-2" aria-label="Краткая статистика">
+          <article class="bento flex flex-col p-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-medium uppercase tracking-wide text-zinc-500">Серия</span>
+              <span id="streakFlame" class="flame-idle grid h-3.5 w-3.5 shrink-0 place-items-center text-zinc-500">
+                <i data-lucide="flame" class="h-3 w-3"></i>
+              </span>
+            </div>
+            <p class="mt-2 font-mono text-2xl font-semibold leading-none tracking-tight text-white">
+              <span id="streakValue">0</span><span class="ml-0.5 text-xs font-medium text-zinc-500">д.</span>
+            </p>
+            <p class="mt-1 text-[10px] leading-tight text-zinc-500">Рекорд: <span id="streakBest" class="font-mono text-zinc-300">0</span></p>
+          </article>
+
+          <article class="bento flex flex-col p-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-medium uppercase tracking-wide text-zinc-500">Чекины</span>
+              <span class="grid h-3.5 w-3.5 shrink-0 place-items-center text-zinc-500">
+                <i data-lucide="check-check" class="h-3 w-3"></i>
+              </span>
+            </div>
+            <p class="mt-2 font-mono text-2xl font-semibold leading-none tracking-tight text-white">
+              <span id="totalCheckins">0</span>
+            </p>
+            <p class="mt-1 text-[10px] leading-tight text-zinc-500">Всего</p>
+          </article>
+
+          <article class="bento relative flex flex-col overflow-hidden p-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-medium uppercase tracking-wide text-zinc-500">Прогресс</span>
+              <span class="grid h-3.5 w-3.5 shrink-0 place-items-center text-zinc-500">
+                <i data-lucide="target" class="h-3 w-3"></i>
+              </span>
+            </div>
+            <p class="mt-2 font-mono text-2xl font-semibold leading-none tracking-tight text-white">
+              <span id="goalPercent">0</span><span class="text-xs font-medium text-zinc-500">%</span>
+            </p>
+            <p id="goalCaption" class="mt-1 text-[10px] leading-tight text-zinc-500">0 из 0 привычек</p>
+            <div class="absolute inset-x-0 bottom-0 h-1 bg-white/[0.07]">
+              <div id="goalBar" class="h-full bg-white transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Сегодня -->
+        <section class="bento mb-4 flex flex-col p-5 sm:p-6" aria-labelledby="tasksTitle">
+          <div class="flex items-center justify-between gap-3">
+            <h2 id="tasksTitle" class="text-lg font-semibold tracking-tight text-white">Сегодня</h2>
+            <div class="flex shrink-0 items-center gap-2">
+              <span id="tasksCounter" style="white-space: nowrap" class="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[11px] text-zinc-300">0 / 0</span>
+              <button type="button" data-open-modal class="btn-primary !px-3.5 !py-2">
+                <i data-lucide="plus" class="h-4 w-4"></i>
+                <span class="hidden sm:inline">Добавить</span>
+              </button>
+            </div>
+          </div>
+          <p id="todayLabel" class="mt-1 font-mono text-[11px] text-zinc-500">—</p>
+
+          <div class="mt-4 flex items-center gap-3">
+            <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+              <div id="tasksProgress" class="h-full rounded-full bg-gradient-to-r from-zinc-500 via-zinc-200 to-white transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <span id="tasksPercent" class="font-mono text-[11px] text-zinc-400">0%</span>
+          </div>
+
+          <ul id="taskList" class="mt-4 space-y-2" aria-label="Задачи на сегодня">
+            <li class="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-xs text-zinc-500">Загрузка задач…</li>
+          </ul>
+        </section>
+
+        <!-- Карта активности -->
+        <section class="bento mb-4 p-5 sm:p-7" aria-labelledby="heatmapTitle">
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <h2 id="heatmapTitle" class="text-lg font-semibold tracking-tight text-white sm:text-xl">Карта активности</h2>
+              <p class="mt-1 text-xs text-zinc-500 sm:text-[13px]">Каждый квадрат — день. Чем ярче, тем больше выполненных привычек.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="hidden items-center gap-1.5 text-[10px] uppercase tracking-wider text-zinc-600 sm:flex">
+                <span>меньше</span>
+                <span class="heat-cell heat-0 !cursor-default"></span>
+                <span class="heat-cell heat-1 !cursor-default"></span>
+                <span class="heat-cell heat-2 !cursor-default"></span>
+                <span class="heat-cell heat-3 !cursor-default"></span>
+                <span class="heat-cell heat-4 !cursor-default"></span>
+                <span>больше</span>
+              </div>
+
+              <div class="inline-flex items-center rounded-full border border-white/10 bg-white/[0.03] p-1" role="group" aria-label="Период карты активности">
+                <button type="button" data-period="30" class="period-btn">30 д</button>
+                <button type="button" data-period="90" class="period-btn">90 д</button>
+                <button type="button" data-period="180" class="period-btn">180 д</button>
+                <button type="button" data-period="365" class="period-btn">365 д</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="heat-scroll mt-6 pb-2">
+            <div class="min-w-max">
+              <div id="heatmapMonths" class="mb-2 ml-8 flex text-[10px] uppercase tracking-wider text-zinc-600" style="gap: var(--heat-gap)"></div>
+              <div class="flex gap-2">
+                <div id="heatmapWeekdays" class="flex w-6 shrink-0 flex-col text-[10px] text-zinc-600" style="gap: var(--heat-gap)"></div>
+                <div id="heatmapGrid" class="heat-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-4 text-[11px] text-zinc-500">
+            <span id="heatmapRange" class="font-mono">—</span>
+            <span>Всего за период: <span id="heatmapTotal" class="font-mono text-zinc-300">0</span></span>
+          </div>
+        </section>
+
+        <!-- График динамики -->
+        <section class="bento mb-4 p-5 sm:p-7" aria-labelledby="trendTitle">
+          <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 id="trendTitle" class="text-lg font-semibold tracking-tight text-white sm:text-xl">Динамика</h2>
+              <p class="mt-1 text-xs text-zinc-500 sm:text-[13px]">Выполненные привычки по дням за выбранный период.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-baseline gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5">
+                <span id="trendTotal" class="font-mono text-lg font-semibold text-white">0</span>
+                <span class="text-[10px] uppercase tracking-wider text-zinc-500">за период</span>
+              </div>
+              <div class="inline-flex items-center rounded-full border border-white/10 bg-white/[0.03] p-1" role="group" aria-label="Период графика">
+                <button type="button" data-trend="7" class="period-btn">7 д</button>
+                <button type="button" data-trend="14" class="period-btn">14 д</button>
+                <button type="button" data-trend="30" class="period-btn">30 д</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="trendChartWrap" class="relative mt-5 w-full overflow-hidden">
+            <svg id="trendChart" role="img" aria-label="График выполненных привычек по дням" style="width:100%;height:auto;display:block"></svg>
+          </div>
+
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-zinc-600">
+            <span id="trendStart">—</span>
+            <span id="trendAverage" class="text-zinc-500">среднее: 0.0 / день</span>
+            <span id="trendEnd">—</span>
+          </div>
+        </section>
+
+        <!-- История -->
+        <section class="bento p-5 sm:p-6" aria-labelledby="historyTitle">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 id="historyTitle" class="text-lg font-semibold tracking-tight text-white">История</h2>
+              <p class="mt-1 text-[11px] text-zinc-500">Последние выполненные отметки</p>
+            </div>
+            <span class="grid h-9 w-9 place-items-center rounded-full border border-white/5 bg-white/[0.03] text-zinc-500">
+              <i data-lucide="history" class="h-4 w-4"></i>
+            </span>
+          </div>
+          <ul id="historyList" class="mt-4 max-h-[430px] space-y-2 overflow-y-auto pr-1" aria-label="История отметок">
+            <li class="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-xs text-zinc-500">Загрузка истории…</li>
+          </ul>
+        </section>
+      </section>
+
+      <!-- ================= МОИ ПРИВЫЧКИ ================= -->
+      <section id="tab-habits" class="tab-panel" aria-label="Мои привычки">
+        <div class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 class="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Мои привычки</h2>
+            <p class="mt-1 text-sm text-zinc-500">Создавайте, редактируйте и удаляйте свои ежедневные практики.</p>
+          </div>
+          <button type="button" data-open-modal class="btn-primary self-start">
+            <i data-lucide="plus" class="h-4 w-4"></i>
+            Новая привычка
+          </button>
+        </div>
+
+        <div id="habitFilters" class="mb-5 flex flex-wrap items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1 sm:w-fit" role="group" aria-label="Фильтр по категориям">
+          <button type="button" data-filter="all" class="filter-btn">Все</button>
+          <button type="button" data-filter="учеба" class="filter-btn">Учёба</button>
+          <button type="button" data-filter="спорт" class="filter-btn">Спорт</button>
+          <button type="button" data-filter="привычка" class="filter-btn">Привычки</button>
+        </div>
+
+        <div id="habitsList" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="bento p-8 text-center text-sm text-zinc-500 sm:col-span-2">Загрузка привычек…</div>
+        </div>
+      </section>
+
+      <!-- ================= ПРОФИЛЬ ================= -->
+      <section id="tab-profile" class="tab-panel" aria-label="Профиль">
+        <div class="mb-5">
+          <h2 class="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Профиль</h2>
+          <p class="mt-1 text-sm text-zinc-500">Настройте цель дня и следите за достижениями.</p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <!-- Карточка профиля -->
+          <form id="profileForm" class="bento p-5 sm:p-6 lg:col-span-2">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-lg font-semibold tracking-tight text-white">Личные данные</h3>
+                <p class="mt-1 text-[11px] text-zinc-500">Имя, статус и дневная цель</p>
+              </div>
+              <span class="grid h-9 w-9 place-items-center rounded-full border border-white/5 bg-white/[0.03] text-zinc-500">
+                <i data-lucide="user-round" class="h-4 w-4"></i>
+              </span>
+            </div>
+
+            <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label for="profileName" class="field-label">Имя</label>
+                <input id="profileName" name="name" type="text" maxlength="40" required placeholder="Пользователь" class="field" />
+              </div>
+              <div>
+                <label for="profileGoal" class="field-label">Дневная цель, задач</label>
+                <input id="profileGoal" name="daily_goal" type="number" min="1" max="20" step="1" required class="field font-mono" />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="profileBio" class="field-label">Статус</label>
+                <textarea id="profileBio" name="bio" rows="3" maxlength="120" placeholder="Строю дисциплину каждый день" class="field resize-none"></textarea>
+              </div>
+            </div>
+
+            <div class="mt-6 flex justify-end">
+              <button id="saveProfileBtn" type="submit" class="btn-primary">
+                <i data-lucide="check" class="h-4 w-4"></i>
+                <span id="saveProfileText">Сохранить профиль</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- Достижения -->
+          <section class="bento p-5 sm:p-6" aria-labelledby="achievementsTitle">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="achievementsTitle" class="text-lg font-semibold tracking-tight text-white">Достижения</h3>
+                <p class="mt-1 text-[11px] text-zinc-500">Автоматически открываются</p>
+              </div>
+              <span class="grid h-9 w-9 place-items-center rounded-full border border-white/5 bg-white/[0.03] text-zinc-500">
+                <i data-lucide="award" class="h-4 w-4"></i>
+              </span>
+            </div>
+            <div id="achievementsList" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              <div class="rounded-2xl border border-white/5 bg-white/[0.015] p-4 text-xs text-zinc-500">Загрузка…</div>
+            </div>
+          </section>
+
+          <!-- Управление данными -->
+          <section class="bento p-5 sm:p-6 lg:col-span-3" aria-labelledby="dataTitle">
+            <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 id="dataTitle" class="text-lg font-semibold tracking-tight text-white">Управление данными</h3>
+                <p class="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                  Экспортируйте все привычки и историю в JSON или начните с чистого листа.
+                </p>
+              </div>
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <button id="exportBtn" type="button" class="btn-primary">
+                  <i data-lucide="download" class="h-4 w-4"></i>
+                  Экспорт в JSON
+                </button>
+                <button id="resetBtn" type="button" class="btn-ghost">
+                  <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
+                  Сбросить весь прогресс
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mt-8 flex flex-col items-center justify-between gap-2 border-t border-white/5 pt-5 font-mono text-[10px] uppercase tracking-wide text-zinc-600 sm:flex-row">
+      <p>PulseFlow · Bento UI · SQLite</p>
+      <p class="inline-flex items-center gap-1.5">
+        <i data-lucide="database" class="h-3.5 w-3.5"></i>
+        Данные сохраняются локально
+      </p>
+    </footer>
+  </div>
+
+  <!-- Плавающий док -->
+  <nav class="app-dock" aria-label="Основная навигация">
+    <div class="flex items-center gap-1 rounded-full border border-white/10 bg-zinc-900 p-1.5 shadow-2xl shadow-black/60">
+      <button type="button" data-tab="dashboard" class="dock-tab">
+        <i data-lucide="layout-dashboard" class="h-4 w-4"></i>
+        <span>Дашборд</span>
+      </button>
+      <button type="button" data-tab="habits" class="dock-tab">
+        <i data-lucide="list-checks" class="h-4 w-4"></i>
+        <span>Мои привычки</span>
+      </button>
+      <button type="button" data-tab="profile" class="dock-tab">
+        <i data-lucide="user-round" class="h-4 w-4"></i>
+        <span>Профиль</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Модальное окно привычки -->
+  <div id="habitModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div id="modalBackdrop" class="absolute inset-0 bg-black/80 backdrop-blur-md"></div>
+
+    <div class="relative flex min-h-full items-center justify-center p-4">
+      <div class="w-full max-w-lg animate-modal-in rounded-[28px] border border-white/10 bg-[#0b0b0d] shadow-2xl shadow-black/80">
+        <div class="flex items-start justify-between gap-4 border-b border-white/[0.06] p-5 sm:p-6">
+          <div class="flex items-center gap-3">
+            <div class="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.06]">
+              <i data-lucide="plus" class="h-4 w-4 text-zinc-200"></i>
+            </div>
+            <div>
+              <h2 id="modalTitle" class="text-lg font-semibold tracking-tight text-white">Новая привычка</h2>
+              <p class="mt-0.5 text-xs text-zinc-500">Задайте название, категорию и время</p>
+            </div>
+          </div>
+          <button
+            id="closeHabitModal"
+            type="button"
+            class="grid h-8 w-8 place-items-center rounded-full text-zinc-500 transition hover:bg-white/[0.06] hover:text-white"
+            aria-label="Закрыть окно"
+          >
+            <i data-lucide="x" class="h-4 w-4"></i>
+          </button>
+        </div>
+
+        <form id="habitForm" class="space-y-5 p-5 sm:p-6">
+          <div>
+            <label for="habitName" class="field-label">Название</label>
+            <input
+              id="habitName"
+              name="title"
+              type="text"
+              required
+              maxlength="60"
+              placeholder="Например, медитация 10 минут"
+              class="field"
+            />
+          </div>
+
+          <div>
+            <span class="field-label">Категория</span>
+            <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Категория привычки">
+              <label class="cursor-pointer">
+                <input type="radio" name="habitCategory" value="привычка" class="peer sr-only" checked />
+                <span class="flex items-center justify-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-2 py-2.5 text-xs font-medium text-zinc-500 transition peer-checked:border-white/30 peer-checked:bg-white/[0.08] peer-checked:text-white">
+                  <i data-lucide="repeat" class="h-3.5 w-3.5"></i> Привычка
+                </span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="habitCategory" value="учеба" class="peer sr-only" />
+                <span class="flex items-center justify-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-2 py-2.5 text-xs font-medium text-zinc-500 transition peer-checked:border-white/30 peer-checked:bg-white/[0.08] peer-checked:text-white">
+                  <i data-lucide="book-open" class="h-3.5 w-3.5"></i> Учёба
+                </span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="habitCategory" value="спорт" class="peer sr-only" />
+                <span class="flex items-center justify-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-2 py-2.5 text-xs font-medium text-zinc-500 transition peer-checked:border-white/30 peer-checked:bg-white/[0.08] peer-checked:text-white">
+                  <i data-lucide="dumbbell" class="h-3.5 w-3.5"></i> Спорт
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label for="habitTarget" class="field-label">Длительность, мин</label>
+            <input
+              id="habitTarget"
+              name="target_minutes"
+              type="number"
+              min="0"
+              max="600"
+              step="5"
+              value="30"
+              class="field font-mono"
+            />
+          </div>
+
+          <div class="flex flex-col-reverse gap-3 border-t border-white/[0.06] pt-5 sm:flex-row sm:justify-end">
+            <button id="cancelHabitBtn" type="button" class="btn-ghost">Отмена</button>
+            <button id="habitSubmitBtn" type="submit" class="btn-primary">
+              <i data-lucide="check" class="h-4 w-4"></i>
+              <span id="habitSubmitText">Добавить</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Тост -->
+  <div id="toast" class="pointer-events-none fixed bottom-24 left-1/2 z-[60] hidden w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 animate-toast-in">
+    <div class="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#121214]/95 px-4 py-3 text-sm text-zinc-200 shadow-2xl backdrop-blur">
+      <div id="toastIconWrap" class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white">
+        <i data-lucide="check-circle-2" id="toastSuccessIcon" class="h-4 w-4"></i>
+        <i data-lucide="alert-circle" id="toastErrorIcon" class="hidden h-4 w-4"></i>
+      </div>
+      <p id="toastText" class="leading-snug">Готово</p>
+    </div>
+  </div>
+
+  <script>
+    const TODAY_ISO = [
+      new Date().getFullYear(),
+      String(new Date().getMonth() + 1).padStart(2, "0"),
+      String(new Date().getDate()).padStart(2, "0"),
+    ].join("-");
+
+    /* ---------- Утилиты ---------- */
+    const $ = (id) => document.getElementById(id);
+
+    const ruDate = new Intl.DateTimeFormat("ru-RU", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+
+    const shortDateFmt = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
+    const shortMonthFmt = new Intl.DateTimeFormat("ru-RU", { month: "short" });
+
+    const formatShortDate = (dateValue) =>
+      shortDateFmt.format(dateValue).replace(/\./g, "").replace(/\s*г$/, "");
+
+    const formatMonth = (dateValue) =>
+      shortMonthFmt.format(dateValue).replace(/\./g, "").replace(/\s*г$/, "");
+
+    const dateFromIso = (iso) => {
+      const [y, m, d] = iso.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    };
+
+    const toIso = (dateValue) =>
+      [
+        dateValue.getFullYear(),
+        String(dateValue.getMonth() + 1).padStart(2, "0"),
+        String(dateValue.getDate()).padStart(2, "0"),
+      ].join("-");
+
+    const today = dateFromIso(TODAY_ISO);
+    today.setHours(0, 0, 0, 0);
+
+    const addDays = (dateValue, days) => {
+      const copy = new Date(dateValue);
+      copy.setDate(copy.getDate() + days);
+      return copy;
+    };
+
+    const escapeHtml = (value) =>
+      String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      }[char]));
+
+    const showToast = (message, type = "success") => {
+      const toast = $("toast");
+      const iconWrap = $("toastIconWrap");
+      const successIcon = $("toastSuccessIcon");
+      const errorIcon = $("toastErrorIcon");
+      const isError = type === "error";
+
+      $("toastText").textContent = message;
+      iconWrap.className = isError
+        ? "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-zinc-200"
+        : "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white";
+      if (successIcon) successIcon.classList.toggle("hidden", isError);
+      if (errorIcon) errorIcon.classList.toggle("hidden", !isError);
+
+      toast.classList.remove("hidden");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.add("hidden"), 3200);
+    };
+
+    /* ============================================================
+       Локальное хранилище: всё живёт в localStorage, без сервера.
+       ============================================================ */
+    const STORAGE_KEY = "pulseflow_data_v1";
+    const CATEGORY_LABELS = {
+      "привычка": "Привычка",
+      "учеба": "Учёба",
+      "спорт": "Спорт",
+    };
+    const DEFAULT_PROFILE = {
+      name: "Пользователь",
+      bio: "Строю дисциплину каждый день",
+      daily_goal: 3,
+      avatar_emoji: "⚡",
+    };
+    const HISTORY_LIMIT = 24;
+    const HEATMAP_DAYS = 365;
+
+    const createEmptyStore = () => ({
+      version: 1,
+      seq: { habits: 0, logs: 0 },
+      habits: [],
+      logs: [],
+      profile: { ...DEFAULT_PROFILE },
+    });
+
+    const normalizeStore = (value) => {
+      const base = createEmptyStore();
+      if (!value || typeof value !== "object") return base;
+
+      const rawHabits = Array.isArray(value.habits) ? value.habits : [];
+      const rawLogs = Array.isArray(value.logs) ? value.logs : [];
+      const rawProfile = value.profile && typeof value.profile === "object" ? value.profile : {};
+      const rawSeq = value.seq && typeof value.seq === "object" ? value.seq : {};
+
+      const habits = rawHabits
+        .filter((habit) => habit && Number.isFinite(Number(habit.id)) && typeof habit.title === "string")
+        .map((habit) => ({
+          id: Number(habit.id),
+          title: String(habit.title).slice(0, 80),
+          category: CATEGORY_LABELS[habit.category] ? habit.category : "привычка",
+          target_minutes: Math.max(0, Math.min(600, Number(habit.target_minutes) || 0)),
+          created_at: String(habit.created_at || ""),
+        }));
+
+      const habitIds = new Set(habits.map((habit) => habit.id));
+      const seenLogs = new Set();
+      const logs = rawLogs
+        .filter((log) => {
+          if (!log || !Number.isFinite(Number(log.habit_id))) return false;
+          if (!habitIds.has(Number(log.habit_id))) return false;
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(String(log.date || ""))) return false;
+          const key = `${Number(log.habit_id)}|${String(log.date)}`;
+          if (seenLogs.has(key)) return false;
+          seenLogs.add(key);
+          return true;
+        })
+        .map((log) => ({
+          id: Number(log.id) || 0,
+          habit_id: Number(log.habit_id),
+          date: String(log.date),
+          completed: log.completed ? 1 : 0,
+          completed_at: log.completed_at ? String(log.completed_at) : null,
+        }));
+
+      const profile = {
+        name:
+          typeof rawProfile.name === "string" && rawProfile.name.trim()
+            ? rawProfile.name.trim().slice(0, 40)
+            : DEFAULT_PROFILE.name,
+        bio:
+          typeof rawProfile.bio === "string"
+            ? rawProfile.bio.slice(0, 120)
+            : DEFAULT_PROFILE.bio,
+        daily_goal: Math.max(
+          1,
+          Math.min(20, Number(rawProfile.daily_goal) || DEFAULT_PROFILE.daily_goal)
+        ),
+        avatar_emoji:
+          typeof rawProfile.avatar_emoji === "string" && rawProfile.avatar_emoji
+            ? rawProfile.avatar_emoji.slice(0, 8)
+            : DEFAULT_PROFILE.avatar_emoji,
+      };
+
+      let nextLogId = Math.max(
+        Number(rawSeq.logs) || 0,
+        ...logs.map((log) => log.id || 0),
+        0
+      );
+      logs.forEach((log) => {
+        if (!log.id) log.id = ++nextLogId;
+      });
+
+      return {
+        version: 1,
+        habits,
+        logs,
+        profile,
+        seq: {
+          habits: Math.max(
+            Number(rawSeq.habits) || 0,
+            ...habits.map((habit) => habit.id),
+            0
+          ),
+          logs: nextLogId,
+        },
+      };
+    };
+
+    const loadStore = () => {
+      try {
+        return normalizeStore(JSON.parse(localStorage.getItem(STORAGE_KEY)));
+      } catch (_) {
+        return createEmptyStore();
+      }
+    };
+
+    let store = loadStore();
+
+    const saveStore = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      } catch (_) {
+        showToast("Не удалось сохранить данные: хранилище недоступно", "error");
+      }
+    };
+
+    const nowStamp = (dateValue = new Date()) =>
+      `${toIso(dateValue)} ${String(dateValue.getHours()).padStart(2, "0")}:${String(
+        dateValue.getMinutes()
+      ).padStart(2, "0")}:${String(dateValue.getSeconds()).padStart(2, "0")}`;
+
+    const stampToMinutes = (value) => {
+      if (!value) return null;
+      const match = String(value).match(/(\d{2}):(\d{2})/);
+      if (!match) return null;
+      return Number(match[1]) * 60 + Number(match[2]);
+    };
+
+    const formatClock = (totalMinutes) => {
+      if (totalMinutes === null || totalMinutes === undefined || Number.isNaN(totalMinutes)) {
+        return "--:--";
+      }
+      const minutes = Math.round(totalMinutes) % (24 * 60);
+      return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(
+        minutes % 60
+      ).padStart(2, "0")}`;
+    };
+
+    const currentDay = () => {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    };
+
+    const dateRange = (endDate, days) =>
+      Array.from({ length: days }, (_, index) => addDays(endDate, index - (days - 1)));
+
+    const habitPayload = (habit, completedMap) => ({
+      id: habit.id,
+      title: habit.title,
+      category: habit.category,
+      category_label: CATEGORY_LABELS[habit.category] || habit.category,
+      target_minutes: habit.target_minutes,
+      created_at: habit.created_at,
+      completed: Boolean(completedMap.get(habit.id)),
+    });
+
+    const computeStreaks = (completedDates, todayDate) => {
+      const ordered = [...completedDates].sort();
+      let best = 0;
+      let run = 0;
+      let previous = null;
+
+      ordered.forEach((iso) => {
+        const day = dateFromIso(iso);
+        if (previous && Math.round((day - previous) / 86400000) === 1) run += 1;
+        else run = 1;
+        best = Math.max(best, run);
+        previous = day;
+      });
+
+      let cursor = new Date(todayDate);
+      if (!completedDates.has(toIso(cursor))) cursor = addDays(cursor, -1);
+
+      let current = 0;
+      while (completedDates.has(toIso(cursor))) {
+        current += 1;
+        cursor = addDays(cursor, -1);
+      }
+
+      return { current, best };
+    };
+
+    const buildLocalDashboard = () => {
+      const todayDate = currentDay();
+      const todayIso = toIso(todayDate);
+      const heatmapStart = toIso(addDays(todayDate, -(HEATMAP_DAYS - 1)));
+
+      const completedLogs = store.logs
+        .filter((log) => log.completed)
+        .sort((a, b) => {
+          if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+          return String(a.completed_at || "").localeCompare(String(b.completed_at || ""));
+        });
+
+      const todayLogs = new Map();
+      store.logs
+        .filter((log) => log.date === todayIso)
+        .forEach((log) => todayLogs.set(log.habit_id, Boolean(log.completed)));
+
+      const habits = store.habits.map((habit) => habitPayload(habit, todayLogs));
+      const completedDates = new Set(completedLogs.map((log) => log.date));
+      const { current: currentStreak, best: bestStreak } = computeStreaks(
+        completedDates,
+        todayDate
+      );
+
+      const totalCheckins = completedLogs.length;
+      const clockValues = completedLogs
+        .map((log) => stampToMinutes(log.completed_at))
+        .filter((value) => value !== null);
+      const avgLogTime = clockValues.length
+        ? formatClock(clockValues.reduce((sum, value) => sum + value, 0) / clockValues.length)
+        : "--:--";
+
+      let lastLogTime = "--:--";
+      const lastLog = completedLogs
+        .filter((log) => log.completed_at)
+        .sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at)))[0];
+      if (lastLog) lastLogTime = formatClock(stampToMinutes(lastLog.completed_at));
+
+      let startDate = null;
+      if (store.habits.length) {
+        const dates = store.habits
+          .map((habit) => String(habit.created_at || "").slice(0, 10))
+          .filter(Boolean);
+        if (dates.length) startDate = dates.sort()[0];
+      } else if (completedLogs.length) {
+        startDate = completedLogs.map((log) => log.date).sort()[0];
+      }
+
+      const todayCompleted = habits.filter((habit) => habit.completed).length;
+      const dailyGoal = Math.max(1, Number(store.profile.daily_goal) || 3);
+      const goalPercent = habits.length ? Math.round((todayCompleted / habits.length) * 100) : 0;
+
+      const counts = new Map();
+      completedLogs.forEach((log) => {
+        if (log.date >= heatmapStart && log.date <= todayIso) {
+          counts.set(log.date, (counts.get(log.date) || 0) + 1);
+        }
+      });
+
+      const heatmap = dateRange(todayDate, HEATMAP_DAYS).map((day) => {
+        const iso = toIso(day);
+        return { date: iso, count: counts.get(iso) || 0 };
+      });
+
+      const history = [...completedLogs]
+        .sort((a, b) => {
+          if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+          return String(b.completed_at || "").localeCompare(String(a.completed_at || ""));
+        })
+        .slice(0, HISTORY_LIMIT)
+        .map((log) => {
+          const habit = store.habits.find((item) => item.id === log.habit_id);
+          return {
+            id: log.id,
+            title: habit ? habit.title : "Привычка",
+            category: habit ? habit.category : "привычка",
+            category_label: habit ? CATEGORY_LABELS[habit.category] : "Привычка",
+            date: log.date,
+            time: log.completed_at ? formatClock(stampToMinutes(log.completed_at)) : "--:--",
+          };
+        });
+
+      const achievements = [
+        { id: "first_step", title: "Первый шаг", description: "1 отметка", unlocked: totalCheckins >= 1 },
+        { id: "on_fire", title: "В огне", description: "Серия 3 дня", unlocked: bestStreak >= 3 },
+        { id: "week_of_power", title: "Неделя силы", description: "Серия 7 дней", unlocked: bestStreak >= 7 },
+        { id: "master", title: "Мастер", description: "50 отметок", unlocked: totalCheckins >= 50 },
+      ];
+
+      return {
+        date: todayIso,
+        profile: { ...store.profile },
+        kpi: {
+          streak_days: currentStreak,
+          best_streak: bestStreak,
+          total_checkins: totalCheckins,
+          avg_log_time: avgLogTime,
+          last_log_time: lastLogTime,
+          today_completed: todayCompleted,
+          today_total: habits.length,
+          daily_goal: dailyGoal,
+          goal_percent: goalPercent,
+          start_date: startDate,
+          flame_active: todayCompleted > 0,
+        },
+        habits,
+        heatmap,
+        heatmap_max: heatmap.reduce((max, item) => Math.max(max, item.count), 0),
+        history,
+        achievements,
+      };
+    };
+
+    const exportPayload = () => ({
+      app: "PulseFlow",
+      exported_at: nowStamp().replace(" ", "T"),
+      profile: { ...store.profile },
+      habits: store.habits.map((habit) => ({ ...habit })),
+      logs: store.logs.map((log) => ({ ...log })),
+    });
+
+    const localApi = (path, options = {}) => {
+      const method = String(options.method || "GET").toUpperCase();
+      const body = options.body ? JSON.parse(options.body) : null;
+
+      if (method === "GET" && path === "/api/dashboard") {
+        return buildLocalDashboard();
+      }
+
+      if (method === "GET" && path === "/api/profile") {
+        return { ...store.profile };
+      }
+
+      if (method === "POST" && path === "/api/profile") {
+        const name = String(body?.name || "").replace(/\s+/g, " ").trim();
+        if (!name) throw new Error("Имя не может быть пустым");
+        store.profile = {
+          name: name.slice(0, 40),
+          bio: String(body?.bio || "").replace(/\s+/g, " ").trim().slice(0, 120),
+          daily_goal: Math.max(1, Math.min(20, Number(body?.daily_goal) || 3)),
+          avatar_emoji: String(body?.avatar_emoji || "⚡").slice(0, 8) || "⚡",
+        };
+        saveStore();
+        return { ...store.profile };
+      }
+
+      if (method === "POST" && path === "/api/habits") {
+        const title = String(body?.title || "").replace(/\s+/g, " ").trim();
+        if (!title) throw new Error("Название не может быть пустым");
+        const category = CATEGORY_LABELS[body?.category] ? body.category : "привычка";
+        const habit = {
+          id: (store.seq.habits += 1),
+          title: title.slice(0, 80),
+          category,
+          target_minutes: Math.max(0, Math.min(600, Number(body?.target_minutes) || 0)),
+          created_at: nowStamp(),
+        };
+        store.habits.push(habit);
+        saveStore();
+        return { ...habitPayload(habit, new Map()), category_label: CATEGORY_LABELS[category] };
+      }
+
+      const toggleMatch = path.match(/^\/api\/habits\/(\d+)\/toggle$/);
+      if (method === "POST" && toggleMatch) {
+        const habitId = Number(toggleMatch[1]);
+        const habit = store.habits.find((item) => item.id === habitId);
+        if (!habit) throw new Error("Привычка не найдена");
+
+        const todayIso = toIso(new Date());
+        const log = store.logs.find(
+          (item) => item.habit_id === habitId && item.date === todayIso
+        );
+
+        if (!log) {
+          store.logs.push({
+            id: (store.seq.logs += 1),
+            habit_id: habitId,
+            date: todayIso,
+            completed: 1,
+            completed_at: nowStamp(),
+          });
+        } else if (log.completed) {
+          log.completed = 0;
+          log.completed_at = null;
+        } else {
+          log.completed = 1;
+          log.completed_at = nowStamp();
+        }
+
+        saveStore();
+        return buildLocalDashboard();
+      }
+
+      const habitMatch = path.match(/^\/api\/habits\/(\d+)$/);
+      if (method === "PATCH" && habitMatch) {
+        const habitId = Number(habitMatch[1]);
+        const habit = store.habits.find((item) => item.id === habitId);
+        if (!habit) throw new Error("Привычка не найдена");
+
+        const title = String(body?.title || "").replace(/\s+/g, " ").trim();
+        if (!title) throw new Error("Название не может быть пустым");
+
+        habit.title = title.slice(0, 80);
+        habit.category = CATEGORY_LABELS[body?.category] ? body.category : habit.category;
+        habit.target_minutes = Math.max(0, Math.min(600, Number(body?.target_minutes) || 0));
+        saveStore();
+        return {
+          ...habitPayload(habit, new Map()),
+          category_label: CATEGORY_LABELS[habit.category],
+        };
+      }
+
+      if (method === "DELETE" && habitMatch) {
+        const habitId = Number(habitMatch[1]);
+        const exists = store.habits.some((item) => item.id === habitId);
+        if (!exists) throw new Error("Привычка не найдена");
+        store.habits = store.habits.filter((item) => item.id !== habitId);
+        store.logs = store.logs.filter((item) => item.habit_id !== habitId);
+        saveStore();
+        return null;
+      }
+
+      if (method === "POST" && path === "/api/reset") {
+        store.habits = [];
+        store.logs = [];
+        store.seq = { habits: 0, logs: 0 };
+        saveStore();
+        return { status: "ok", message: "Прогресс сброшен" };
+      }
+
+      if (method === "GET" && path === "/api/export") {
+        return exportPayload();
+      }
+
+      throw new Error(`Неизвестный запрос: ${method} ${path}`);
+    };
+
+    const api = async (path, options = {}) => localApi(path, options);
+
+    const animateNumber = (element, target, decimals = 0) => {
+      const to = Number(target) || 0;
+      const format = (value) =>
+        decimals ? value.toFixed(decimals) : String(Math.round(value));
+
+      // Скрытые вкладки и фоновые окна не анимируем — сразу финальное значение.
+      if (document.hidden || element.offsetParent === null) {
+        element.textContent = format(to);
+        return;
+      }
+
+      const from = Number.parseFloat(String(element.textContent).replace(",", ".")) || 0;
+      const startedAt = performance.now();
+      const duration = 420;
+      let finished = false;
+
+      const step = (now) => {
+        const progress = Math.min(1, (now - startedAt) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        element.textContent = format(from + (to - from) * eased);
+        if (progress < 1) requestAnimationFrame(step);
+        else finished = true;
+      };
+
+      requestAnimationFrame(step);
+      // Страховка на случай, если requestAnimationFrame приостановлен.
+      setTimeout(() => {
+        if (!finished) element.textContent = format(to);
+      }, duration + 220);
+    };
+
+    /* ---------- Состояние ---------- */
+    let dashboardState = null;
+    let profileState = null;
+    let activeTab = localStorage.getItem("pulseflow-tab") || "dashboard";
+    let heatmapPeriod = Number(localStorage.getItem("pulseflow-heat-period")) || 90;
+    let trendPeriod = Number(localStorage.getItem("pulseflow-trend-period")) || 14;
+    let habitFilter = "all";
+    let editingHabitId = null;
+    let profileDirty = false;
+
+    const CATEGORY_META = {
+      "привычка": { label: "Привычка", icon: "repeat" },
+      "учеба": { label: "Учёба", icon: "book-open" },
+      "спорт": { label: "Спорт", icon: "dumbbell" },
+    };
+
+    const ACHIEVEMENT_ICONS = {
+      first_step: "footprints",
+      on_fire: "flame",
+      week_of_power: "calendar-check",
+      master: "crown",
+    };
+
+    const setDates = (iso = TODAY_ISO) => {
+      const dateValue = dateFromIso(iso);
+      const label = ruDate.format(dateValue);
+      const currentDateEl = $("currentDate");
+      if (currentDateEl) currentDateEl.textContent = label;
+      $("todayLabel").textContent = label.charAt(0).toUpperCase() + label.slice(1);
+    };
+
+    /* ---------- Огонёк дня ---------- */
+    const setFlame = (isActive) => {
+      const active = Boolean(isActive);
+
+      ["headerFlameIcon", "streakFlame"].forEach((id) => {
+        const element = $(id);
+        if (!element) return;
+        element.classList.toggle("flame-active", active);
+        element.classList.toggle("flame-idle", !active);
+      });
+
+      const chip = $("headerFlame");
+      chip.classList.toggle("is-lit", active);
+      chip.title = active
+        ? "Огонёк горит — сегодняшний день засчитан"
+        : "Выполните задачу, чтобы зажечь огонёк";
+
+      const headerText = $("headerFlameText");
+      headerText.textContent = active ? "день засчитан" : "не зажжён";
+      headerText.classList.toggle("text-zinc-300", active);
+      headerText.classList.toggle("text-zinc-500", !active);
+    };
+
+    /* ---------- Тепловая карта ---------- */
+    const renderHeatmap = () => {
+      const grid = $("heatmapGrid");
+      const monthsRow = $("heatmapMonths");
+      const weekdaysCol = $("heatmapWeekdays");
+
+      let data = (dashboardState?.heatmap ?? []).slice(-heatmapPeriod);
+      if (!data.length) {
+        data = Array.from({ length: heatmapPeriod }, (_, index) => ({
+          date: toIso(addDays(today, index - (heatmapPeriod - 1))),
+          count: 0,
+        }));
+      }
+
+      const counts = new Map(data.map((item) => [item.date, item.count]));
+      const firstDate = dateFromIso(data[0].date);
+      const lastDate = dateFromIso(data[data.length - 1].date);
+      const mondayOffset = (firstDate.getDay() + 6) % 7;
+      const cursor = addDays(firstDate, -mondayOffset);
+      const weeks = [];
+
+      while (cursor <= lastDate) {
+        const week = [];
+        for (let day = 0; day < 7; day += 1) {
+          const cellDate = addDays(cursor, day);
+          if (cellDate < firstDate || cellDate > lastDate) {
+            week.push(null);
+          } else {
+            week.push({
+              date: cellDate,
+              count: counts.get(toIso(cellDate)) ?? 0,
+            });
+          }
+        }
+        weeks.push(week);
+        cursor.setDate(cursor.getDate() + 7);
+      }
+
+      const maxCount = Math.max(1, ...data.map((item) => item.count));
+      const rootStyles = getComputedStyle(document.documentElement);
+      const cellSize = Number.parseFloat(rootStyles.getPropertyValue("--heat-size")) || 13;
+      const gap = Number.parseFloat(rootStyles.getPropertyValue("--heat-gap")) || 4;
+
+      grid.innerHTML = weeks
+        .map((week) => {
+          const cells = week
+            .map((day) => {
+              if (!day) return '<span class="heat-cell heat-empty"></span>';
+              const level =
+                day.count === 0
+                  ? 0
+                  : Math.max(1, Math.min(4, Math.ceil((day.count / maxCount) * 4)));
+              const word =
+                day.count === 1 ? "отметка" : day.count < 5 ? "отметки" : "отметок";
+              return `<span class="heat-cell heat-${level}" title="${formatShortDate(day.date)} — ${day.count} ${word}"></span>`;
+            })
+            .join("");
+          return `<div class="heat-week">${cells}</div>`;
+        })
+        .join("");
+
+      const monthLabels = [];
+      weeks.forEach((week) => {
+        const first = week.find(Boolean);
+        if (!first) return;
+        const label = formatMonth(first.date);
+        if (!monthLabels.length || monthLabels[monthLabels.length - 1].label !== label) {
+          monthLabels.push({ label, count: 1 });
+        } else {
+          monthLabels[monthLabels.length - 1].count += 1;
+        }
+      });
+
+      monthsRow.innerHTML = monthLabels
+        .map(
+          (item) =>
+            `<span class="block shrink-0 truncate" style="width:${item.count * (cellSize + gap) - gap}px">${item.label}</span>`
+        )
+        .join("");
+
+      const weekdayNames = ["Пн", "", "Ср", "", "Пт", "", "Вс"];
+      weekdaysCol.innerHTML = weekdayNames
+        .map((name) => `<span>${name}</span>`)
+        .join("");
+
+      const total = data.reduce((sum, item) => sum + item.count, 0);
+      $("heatmapTotal").textContent = total;
+      $("heatmapRange").textContent = `${formatShortDate(firstDate)} — ${formatShortDate(lastDate)} ${lastDate.getFullYear()}`;
+    };
+
+    const setHeatmapPeriod = (period) => {
+      heatmapPeriod = period;
+      localStorage.setItem("pulseflow-heat-period", String(period));
+      document.querySelectorAll("[data-period]").forEach((button) => {
+        button.classList.toggle("is-active", Number(button.dataset.period) === period);
+      });
+      renderHeatmap();
+    };
+
+    /* ---------- График динамики ---------- */
+    const renderTrend = () => {
+      const svg = $("trendChart");
+      const wrap = $("trendChartWrap");
+      if (!svg || !wrap) return;
+
+      let data = (dashboardState?.heatmap ?? []).slice(-trendPeriod);
+      if (!data.length) {
+        data = Array.from({ length: trendPeriod }, (_, index) => ({
+          date: toIso(addDays(today, index - (trendPeriod - 1))),
+          count: 0,
+        }));
+      }
+
+      const width = Math.max(280, Math.round(wrap.clientWidth || 720));
+      const height = width < 480 ? 150 : 200;
+      const padX = 6;
+      const padTop = 14;
+      const padBottom = 12;
+      const plotHeight = height - padTop - padBottom;
+      const maxCount = Math.max(1, ...data.map((item) => item.count));
+      const stepX = data.length > 1 ? (width - padX * 2) / (data.length - 1) : 0;
+
+      const pointX = (index) => padX + index * stepX;
+      const pointY = (value) => padTop + plotHeight * (1 - value / maxCount);
+      const points = data.map((item, index) => [pointX(index), pointY(item.count)]);
+
+      const line = points
+        .map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`)
+        .join(" ");
+      const area = `${line} L${points[points.length - 1][0].toFixed(1)},${height - padBottom} L${points[0][0].toFixed(1)},${height - padBottom} Z`;
+
+      const grid = [0, 0.5, 1]
+        .map((ratio) => {
+          const y = padTop + plotHeight * ratio;
+          return `<line x1="${padX}" y1="${y.toFixed(1)}" x2="${width - padX}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,${ratio === 1 ? 0.08 : 0.05})" stroke-width="1" />`;
+        })
+        .join("");
+
+      const dots = data
+        .map((item, index) => {
+          if (!item.count) return "";
+          const [x, y] = points[index];
+          const isLast = index === data.length - 1;
+          return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isLast ? 4 : 2.6}" fill="#ffffff"${isLast ? ' opacity="1"' : ' opacity="0.9"'}>
+            <title>${formatShortDate(dateFromIso(item.date))} — ${item.count}</title>
+          </circle>`;
+        })
+        .join("");
+
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(255,255,255,0.22)" />
+            <stop offset="60%" stop-color="rgba(255,255,255,0.05)" />
+            <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+          </linearGradient>
+        </defs>
+        ${grid}
+        <path d="${area}" fill="url(#trendFill)" />
+        <path d="${line}" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+      `;
+
+      const total = data.reduce((sum, item) => sum + item.count, 0);
+      const firstDate = dateFromIso(data[0].date);
+      const lastDate = dateFromIso(data[data.length - 1].date);
+      animateNumber($("trendTotal"), total);
+      $("trendStart").textContent = formatShortDate(firstDate);
+      $("trendEnd").textContent = toIso(lastDate) === TODAY_ISO ? "сегодня" : formatShortDate(lastDate);
+      $("trendAverage").textContent = `среднее: ${(total / data.length).toFixed(1)} / день`;
+    };
+
+    const setTrendPeriod = (period) => {
+      trendPeriod = period;
+      localStorage.setItem("pulseflow-trend-period", String(period));
+      document.querySelectorAll("[data-trend]").forEach((button) => {
+        button.classList.toggle("is-active", Number(button.dataset.trend) === period);
+      });
+      renderTrend();
+    };
+
+    /* ---------- Статистика ---------- */
+    const renderStats = (data) => {
+      const kpi = data.kpi || {};
+
+      animateNumber($("streakValue"), kpi.streak_days || 0);
+      animateNumber($("totalCheckins"), kpi.total_checkins || 0);
+      animateNumber($("goalPercent"), kpi.goal_percent || 0);
+
+      $("streakBest").textContent = kpi.best_streak || 0;
+
+      const goalPercent = Number(kpi.goal_percent) || 0;
+      const totalHabits = Number(kpi.today_total) || 0;
+      $("goalBar").style.width = `${Math.min(100, goalPercent)}%`;
+      $("goalCaption").textContent = `${kpi.today_completed || 0} из ${totalHabits} привычек`;
+
+      setFlame(kpi.flame_active);
+    };
+
+    /* ---------- Задачи ---------- */
+    const renderTasks = (habits) => {
+      const list = $("taskList");
+      const done = habits.filter((habit) => habit.completed).length;
+      const total = habits.length;
+      const percent = total ? Math.round((done / total) * 100) : 0;
+
+      $("tasksCounter").textContent = `${done} / ${total}`;
+      $("tasksPercent").textContent = `${percent}%`;
+      $("tasksProgress").style.width = `${percent}%`;
+
+      if (!total) {
+        list.innerHTML = `
+          <li class="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-white/10 bg-white/[0.01] px-4 py-10 text-center">
+            <span class="grid h-12 w-12 place-items-center rounded-full border border-white/10 bg-white/[0.03] text-zinc-500">
+              <i data-lucide="sparkles" class="h-5 w-5"></i>
+            </span>
+            <div>
+              <p class="text-sm font-medium text-zinc-200">Нет активных привычек. Добавьте первую!</p>
+              <p class="mt-1 text-xs leading-relaxed text-zinc-500">Начните с одной небольшой практики — так проще удержать серию.</p>
+            </div>
+            <button type="button" data-open-modal class="btn-primary">
+              <i data-lucide="plus" class="h-4 w-4"></i>
+              Добавить привычку
+            </button>
+          </li>`;
+        lucide.createIcons();
+        return;
+      }
+
+      list.innerHTML = habits
+        .map((habit) => {
+          const meta = CATEGORY_META[habit.category] || CATEGORY_META["привычка"];
+          const target = habit.target_minutes > 0 ? `${habit.target_minutes} мин` : "цель на день";
+          const safeTitle = escapeHtml(habit.title);
+
+          return `
+            <li class="task-row group flex items-center gap-3 rounded-2xl border border-white/5 bg-white/[0.02] px-3 py-3 transition hover:border-white/10 hover:bg-white/[0.035]">
+              <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                <input type="checkbox" class="sr-only" data-task-id="${habit.id}" ${habit.completed ? "checked" : ""} />
+                <span class="round-check">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                </span>
+                <span class="task-body min-w-0 flex-1">
+                  <span class="task-title block truncate text-sm font-medium text-zinc-100">${safeTitle}</span>
+                  <span class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] uppercase tracking-wider text-zinc-500">
+                    <span class="inline-flex items-center gap-1">
+                      <i data-lucide="${meta.icon}" class="h-3 w-3"></i>
+                      ${meta.label}
+                    </span>
+                    <span class="text-zinc-700">·</span>
+                    <span class="font-mono normal-case tracking-normal">${target}</span>
+                  </span>
+                </span>
+              </label>
+              <button
+                type="button"
+                data-delete-id="${habit.id}"
+                class="delete-action grid h-8 w-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-white/[0.07] hover:text-white"
+                aria-label="Удалить привычку ${safeTitle}"
+                title="Удалить"
+              >
+                <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+              </button>
+            </li>`;
+        })
+        .join("");
+
+      lucide.createIcons();
+    };
+
+    /* ---------- История ---------- */
+    const renderHistory = (history) => {
+      const list = $("historyList");
+
+      if (!history.length) {
+        list.innerHTML = `
+          <li class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.01] px-4 py-9 text-center">
+            <span class="grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/[0.03] text-zinc-500">
+              <i data-lucide="history" class="h-4 w-4"></i>
+            </span>
+            <div>
+              <p class="text-sm font-medium text-zinc-300">Пока нет отметок</p>
+              <p class="mt-1 text-xs text-zinc-500">Выполните первую привычку, и она появится здесь.</p>
+            </div>
+          </li>`;
+        lucide.createIcons();
+        return;
+      }
+
+      list.innerHTML = history
+        .map((item) => {
+          const meta = CATEGORY_META[item.category] || CATEGORY_META["привычка"];
+          const safeTitle = escapeHtml(item.title);
+          return `
+            <li class="flex items-start gap-3 rounded-2xl border border-white/5 bg-white/[0.02] px-3.5 py-3">
+              <span class="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.06] text-zinc-300">
+                <i data-lucide="check" class="h-3.5 w-3.5"></i>
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-medium text-zinc-200">${safeTitle}</p>
+                <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-zinc-500">
+                  <span>${formatShortDate(dateFromIso(item.date))}</span>
+                  <span class="text-zinc-700">·</span>
+                  <span>${item.time}</span>
+                  <span class="rounded border border-white/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-zinc-500">${meta.label}</span>
+                </p>
+              </div>
+            </li>`;
+        })
+        .join("");
+
+      lucide.createIcons();
+    };
+
+    /* ---------- Мои привычки ---------- */
+    const renderHabitsTab = (habits) => {
+      const container = $("habitsList");
+      const filtered = habitFilter === "all" ? habits : habits.filter((habit) => habit.category === habitFilter);
+
+      document.querySelectorAll("[data-filter]").forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.filter === habitFilter);
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="bento flex flex-col items-center justify-center gap-4 p-10 text-center sm:col-span-2">
+            <span class="grid h-14 w-14 place-items-center rounded-full border border-white/10 bg-white/[0.03] text-zinc-500">
+              <i data-lucide="list-checks" class="h-6 w-6"></i>
+            </span>
+            <div>
+              <p class="text-base font-medium text-zinc-200">${habits.length ? "В этой категории пока пусто" : "Пока нет привычек"}</p>
+              <p class="mt-1 text-sm text-zinc-500">${habits.length ? "Выберите другую категорию или добавьте новую привычку." : "Добавьте первую привычку и начните свою серию."}</p>
+            </div>
+            <button type="button" data-open-modal class="btn-primary">
+              <i data-lucide="plus" class="h-4 w-4"></i>
+              Добавить привычку
+            </button>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((habit) => {
+          const meta = CATEGORY_META[habit.category] || CATEGORY_META["привычка"];
+          const target = habit.target_minutes > 0 ? `${habit.target_minutes} мин` : "без ограничения";
+          const safeTitle = escapeHtml(habit.title);
+          return `
+            <article class="bento group p-5">
+              <div class="flex items-start justify-between gap-3">
+                <span class="grid h-11 w-11 place-items-center rounded-2xl border border-white/5 bg-white/[0.04] text-zinc-300">
+                  <i data-lucide="${meta.icon}" class="h-5 w-5"></i>
+                </span>
+                <div class="flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-edit-id="${habit.id}"
+                    class="grid h-8 w-8 place-items-center rounded-full text-zinc-500 transition hover:bg-white/[0.06] hover:text-white"
+                    aria-label="Редактировать привычку ${safeTitle}"
+                    title="Редактировать"
+                  >
+                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                  </button>
+                  <button
+                    type="button"
+                    data-delete-id="${habit.id}"
+                    class="delete-action grid h-8 w-8 place-items-center rounded-full text-zinc-500 hover:bg-white/[0.07] hover:text-white"
+                    aria-label="Удалить привычку ${safeTitle}"
+                    title="Удалить"
+                  >
+                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                  </button>
+                </div>
+              </div>
+              <h3 class="mt-4 truncate text-lg font-semibold tracking-tight text-white">${safeTitle}</h3>
+              <p class="mt-1 text-xs text-zinc-500">${meta.label} · ${target}</p>
+              <div class="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
+                <span class="font-mono text-[10px] uppercase tracking-wider ${habit.completed ? "text-zinc-300" : "text-zinc-600"}">
+                  ${habit.completed ? "Выполнено сегодня" : "Ещё не выполнено"}
+                </span>
+                <span class="h-2 w-2 rounded-full ${habit.completed ? "bg-white shadow-[0_0_10px_rgba(255,255,255,0.85)]" : "bg-zinc-700"}"></span>
+              </div>
+            </article>`;
+        })
+        .join("");
+
+      lucide.createIcons();
+    };
+
+    /* ---------- Достижения ---------- */
+    const renderAchievements = (achievements) => {
+      const container = $("achievementsList");
+      if (!achievements.length) {
+        container.innerHTML = '<div class="rounded-2xl border border-white/5 bg-white/[0.015] p-4 text-xs text-zinc-500">Пока нет данных</div>';
+        return;
+      }
+
+      container.innerHTML = achievements
+        .map((item) => {
+          const icon = ACHIEVEMENT_ICONS[item.id] || "award";
+          return `
+            <div class="rounded-2xl border p-4 transition ${
+              item.unlocked
+                ? "border-white/15 bg-white/[0.07] shadow-[0_0_34px_-20px_rgba(255,255,255,0.9)]"
+                : "border-white/5 bg-white/[0.015] opacity-55"
+            }">
+              <div class="flex items-center justify-between gap-2">
+                <span class="grid h-9 w-9 place-items-center rounded-xl ${
+                  item.unlocked ? "bg-white text-black" : "bg-white/[0.04] text-zinc-500"
+                }">
+                  <i data-lucide="${icon}" class="h-4 w-4"></i>
+                </span>
+                ${
+                  item.unlocked
+                    ? '<i data-lucide="check" class="h-4 w-4 text-white"></i>'
+                    : '<i data-lucide="lock" class="h-3.5 w-3.5 text-zinc-600"></i>'
+                }
+              </div>
+              <p class="mt-3 text-sm font-semibold ${item.unlocked ? "text-white" : "text-zinc-400"}">${item.title}</p>
+              <p class="mt-0.5 text-[11px] text-zinc-500">${item.description}</p>
+            </div>`;
+        })
+        .join("");
+
+      lucide.createIcons();
+    };
+
+    /* ---------- Профиль ---------- */
+    const renderProfile = (profile) => {
+      if (!profile) return;
+      profileState = profile;
+
+      $("profileName").value = profile.name || "";
+      $("profileBio").value = profile.bio || "";
+      $("profileGoal").value = profile.daily_goal || 3;
+
+      profileDirty = false;
+    };
+
+    const applyDashboard = (data) => {
+      dashboardState = data;
+      const habits = Array.isArray(data.habits) ? data.habits : [];
+
+      const errorBox = $("apiError");
+      errorBox.classList.add("hidden");
+      errorBox.style.display = "none";
+
+      setDates(data.date);
+      renderHeatmap();
+      renderTrend();
+      renderStats(data);
+      renderTasks(habits);
+      renderHistory(Array.isArray(data.history) ? data.history : []);
+      renderHabitsTab(habits);
+      renderAchievements(Array.isArray(data.achievements) ? data.achievements : []);
+
+      if (!profileDirty || activeTab !== "profile") {
+        renderProfile(data.profile);
+      }
+    };
+
+    const loadDashboard = async () => {
+      const errorBox = $("apiError");
+      try {
+        const data = await api("/api/dashboard");
+        applyDashboard(data);
+      } catch (error) {
+        errorBox.classList.remove("hidden");
+        errorBox.style.display = "flex";
+        $("apiErrorText").textContent = `Не удалось загрузить данные: ${error.message}`;
+        showToast("Сервер недоступен. Проверьте соединение.", "error");
+      }
+    };
+
+    const loadProfile = async () => {
+      try {
+        const profile = await api("/api/profile");
+        if (!profileDirty) renderProfile(profile);
+      } catch (error) {
+        showToast(error.message, "error");
+      }
+    };
+
+    /* ---------- Вкладки ---------- */
+    const TABS = ["dashboard", "habits", "profile"];
+
+    const setTab = (tab, persist = true) => {
+      const nextTab = TABS.includes(tab) ? tab : "dashboard";
+      activeTab = nextTab;
+
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === `tab-${nextTab}`);
+      });
+      document.querySelectorAll("[data-tab]").forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.tab === nextTab);
+      });
+
+      if (persist) localStorage.setItem("pulseflow-tab", nextTab);
+      if (nextTab === "profile" && !profileDirty) loadProfile();
+      if (nextTab === "dashboard" && dashboardState) renderTrend();
+
+      lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    };
+
+    /* ---------- Модальное окно ---------- */
+    const habitModal = $("habitModal");
+    const habitForm = $("habitForm");
+
+    const openHabitModal = (habit = null) => {
+      editingHabitId = habit ? habit.id : null;
+      $("modalTitle").textContent = habit ? "Редактировать привычку" : "Новая привычка";
+      $("habitSubmitText").textContent = habit ? "Сохранить" : "Добавить";
+      $("habitName").value = habit ? habit.title : "";
+      $("habitTarget").value = habit ? habit.target_minutes : 30;
+
+      const category = habit ? habit.category : "привычка";
+      document.querySelectorAll('input[name="habitCategory"]').forEach((input) => {
+        input.checked = input.value === category;
+      });
+
+      habitModal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+      setTimeout(() => $("habitName").focus(), 60);
+      lucide.createIcons();
+    };
+
+    const closeHabitModal = () => {
+      habitModal.classList.add("hidden");
+      document.body.style.overflow = "";
+      habitForm.reset();
+      $("habitTarget").value = 30;
+      editingHabitId = null;
+      lucide.createIcons();
+    };
+
+    $("closeHabitModal").addEventListener("click", closeHabitModal);
+    $("cancelHabitBtn").addEventListener("click", closeHabitModal);
+    $("modalBackdrop").addEventListener("click", closeHabitModal);
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !habitModal.classList.contains("hidden")) {
+        closeHabitModal();
+      }
+    });
+
+    habitForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const nameInput = $("habitName");
+      const title = nameInput.value.trim();
+      if (!title) {
+        nameInput.focus();
+        return;
+      }
+
+      const category =
+        habitForm.querySelector('input[name="habitCategory"]:checked')?.value || "привычка";
+      const rawTarget = Number.parseInt($("habitTarget").value, 10);
+      const targetMinutes = Number.isFinite(rawTarget)
+        ? Math.max(0, Math.min(600, rawTarget))
+        : 0;
+
+      const submitButton = $("habitSubmitBtn");
+      const label = $("habitSubmitText");
+      const initialLabel = label.textContent;
+      submitButton.disabled = true;
+      label.textContent = "Сохраняем…";
+
+      try {
+        if (editingHabitId) {
+          await api(`/api/habits/${editingHabitId}`, {
+            method: "PATCH",
+            body: JSON.stringify({ title, category, target_minutes: targetMinutes }),
+          });
+          showToast(`«${title}» обновлена`);
+        } else {
+          await api("/api/habits", {
+            method: "POST",
+            body: JSON.stringify({ title, category, target_minutes: targetMinutes }),
+          });
+          showToast(`«${title}» добавлена`);
+        }
+        closeHabitModal();
+        await loadDashboard();
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        submitButton.disabled = false;
+        label.textContent = initialLabel;
+      }
+    });
+
+    /* ---------- Общие клики ---------- */
+    document.addEventListener("click", async (event) => {
+      const tabLink = event.target.closest("[data-tab-link]");
+      if (tabLink) {
+        setTab(tabLink.dataset.tabLink);
+        return;
+      }
+
+      const addButton = event.target.closest("[data-open-modal]");
+      if (addButton) {
+        openHabitModal();
+        return;
+      }
+
+      const editButton = event.target.closest("[data-edit-id]");
+      if (editButton) {
+        const habit = dashboardState?.habits?.find(
+          (item) => String(item.id) === editButton.dataset.editId
+        );
+        if (habit) openHabitModal(habit);
+        return;
+      }
+
+      const deleteButton = event.target.closest("[data-delete-id]");
+      if (deleteButton) {
+        event.preventDefault();
+        const habit = dashboardState?.habits?.find(
+          (item) => String(item.id) === deleteButton.dataset.deleteId
+        );
+        if (!habit) return;
+        if (!window.confirm(`Удалить привычку «${habit.title}»?`)) return;
+
+        const row = deleteButton.closest("li, article");
+        deleteButton.disabled = true;
+        try {
+          await api(`/api/habits/${habit.id}`, { method: "DELETE" });
+          if (row) {
+            row.style.transition = "opacity 0.2s ease, transform 0.2s ease";
+            row.style.opacity = "0";
+            row.style.transform = "translateX(8px)";
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          }
+          await loadDashboard();
+          showToast(`«${habit.title}» удалена`);
+        } catch (error) {
+          deleteButton.disabled = false;
+          showToast(error.message, "error");
+        }
+      }
+    });
+
+    /* ---------- Чекбоксы задач ---------- */
+    $("taskList").addEventListener("change", async (event) => {
+      const input = event.target.closest("input[data-task-id]");
+      if (!input) return;
+
+      input.disabled = true;
+      try {
+        const data = await api(`/api/habits/${input.dataset.taskId}/toggle`, {
+          method: "POST",
+        });
+        applyDashboard(data);
+      } catch (error) {
+        input.checked = !input.checked;
+        input.disabled = false;
+        showToast(error.message, "error");
+      }
+    });
+
+    /* ---------- Фильтр привычек ---------- */
+    $("habitFilters").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-filter]");
+      if (!button) return;
+      habitFilter = button.dataset.filter;
+      if (dashboardState) renderHabitsTab(dashboardState.habits || []);
+    });
+
+    /* ---------- Период heatmap ---------- */
+    document.querySelectorAll("[data-period]").forEach((button) => {
+      button.addEventListener("click", () => setHeatmapPeriod(Number(button.dataset.period)));
+    });
+
+    document.querySelectorAll("[data-trend]").forEach((button) => {
+      button.addEventListener("click", () => setTrendPeriod(Number(button.dataset.trend)));
+    });
+
+    /* ---------- Док ---------- */
+    document.querySelectorAll("[data-tab]").forEach((button) => {
+      button.addEventListener("click", () => setTab(button.dataset.tab));
+    });
+
+    /* ---------- Профиль ---------- */
+    $("profileForm").addEventListener("input", () => {
+      profileDirty = true;
+    });
+
+    $("profileForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const name = $("profileName").value.trim();
+      if (!name) {
+        $("profileName").focus();
+        return;
+      }
+      const bio = $("profileBio").value.trim();
+      const rawGoal = Number.parseInt($("profileGoal").value, 10);
+      const dailyGoal = Number.isFinite(rawGoal) ? Math.max(1, Math.min(20, rawGoal)) : 3;
+
+      const button = $("saveProfileBtn");
+      const label = $("saveProfileText");
+      button.disabled = true;
+      label.textContent = "Сохраняем…";
+
+      try {
+        const profile = await api("/api/profile", {
+          method: "POST",
+          body: JSON.stringify({
+            name,
+            bio,
+            daily_goal: dailyGoal,
+            avatar_emoji: profileState?.avatar_emoji || "⚡",
+          }),
+        });
+        profileDirty = false;
+        renderProfile(profile);
+        showToast("Профиль сохранён");
+        await loadDashboard();
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        button.disabled = false;
+        label.textContent = "Сохранить профиль";
+      }
+    });
+
+    /* ---------- Экспорт ---------- */
+    $("exportBtn").addEventListener("click", async () => {
+      const button = $("exportBtn");
+      button.disabled = true;
+      try {
+        const blob = new Blob([JSON.stringify(exportPayload(), null, 2)], {
+          type: "application/json",
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `pulseflow-export-${TODAY_ISO}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1200);
+        showToast("Экспорт готов");
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    /* ---------- Сброс ---------- */
+    $("resetBtn").addEventListener("click", async () => {
+      if (!window.confirm("Сбросить весь прогресс? Все привычки и история будут удалены безвозвратно.")) {
+        return;
+      }
+
+      const button = $("resetBtn");
+      button.disabled = true;
+      try {
+        await api("/api/reset", { method: "POST" });
+        profileDirty = false;
+        await loadDashboard();
+        setTab("dashboard");
+        showToast("Прогресс сброшен");
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("retryBtn").addEventListener("click", loadDashboard);
+
+    /* ---------- Инициализация ---------- */
+    let trendResizeTimer = null;
+    window.addEventListener(
+      "resize",
+      () => {
+        clearTimeout(trendResizeTimer);
+        trendResizeTimer = setTimeout(renderTrend, 140);
+      },
+      { passive: true }
+    );
+
+    setDates();
+    setTab(activeTab, false);
+    setHeatmapPeriod(heatmapPeriod);
+    setTrendPeriod(trendPeriod);
+    lucide.createIcons();
+    loadDashboard();
+  </script>
+
+  <script>
+    /* ---------- Фоновые частицы ---------- */
+    (() => {
+      const canvas = document.getElementById("particles");
+      if (!canvas) return;
+
+      const ctx = canvas.getContext("2d");
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const pointer = { x: null, y: null };
+      let width = 0;
+      let height = 0;
+      let particles = [];
+
+      const createParticles = () => {
+        const count = Math.min(80, Math.max(28, Math.round((width * height) / 28000)));
+        particles = Array.from({ length: count }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 0.16,
+          vy: (Math.random() - 0.5) * 0.16,
+          r: 0.4 + Math.random() * 1.1,
+          alpha: 0.1 + Math.random() * 0.18,
+        }));
+      };
+
+      const draw = (staticFrame = false) => {
+        ctx.clearRect(0, 0, width, height);
+        const linkDistance = 120;
+
+        for (let i = 0; i < particles.length; i += 1) {
+          const particle = particles[i];
+
+          if (!staticFrame) {
+            particle.x += particle.vx;
+            particle.y += particle.vy;
+
+            if (particle.x < -10) particle.x = width + 10;
+            if (particle.x > width + 10) particle.x = -10;
+            if (particle.y < -10) particle.y = height + 10;
+            if (particle.y > height + 10) particle.y = -10;
+
+            if (pointer.x !== null) {
+              const dx = particle.x - pointer.x;
+              const dy = particle.y - pointer.y;
+              const distance = Math.hypot(dx, dy);
+              if (distance > 0 && distance < 140) {
+                const force = ((140 - distance) / 140) * 0.015;
+                particle.vx += (dx / distance) * force;
+                particle.vy += (dy / distance) * force;
+              }
+            }
+
+            const speed = Math.hypot(particle.vx, particle.vy);
+            if (speed > 0.35) {
+              particle.vx = (particle.vx / speed) * 0.35;
+              particle.vy = (particle.vy / speed) * 0.35;
+            }
+          }
+
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,255,255,${particle.alpha})`;
+          ctx.fill();
+
+          for (let j = i + 1; j < particles.length; j += 1) {
+            const other = particles[j];
+            const dx = particle.x - other.x;
+            const dy = particle.y - other.y;
+            const distance = Math.hypot(dx, dy);
+
+            if (distance < linkDistance) {
+              ctx.beginPath();
+              ctx.moveTo(particle.x, particle.y);
+              ctx.lineTo(other.x, other.y);
+              ctx.strokeStyle = `rgba(255,255,255,${(1 - distance / linkDistance) * 0.07})`;
+              ctx.lineWidth = 0.5;
+              ctx.stroke();
+            }
+          }
+        }
+
+        if (!staticFrame && !reduceMotion) requestAnimationFrame(() => draw(false));
+      };
+
+      const resize = () => {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        createParticles();
+        if (reduceMotion) draw(true);
+      };
+
+      window.addEventListener("resize", resize, { passive: true });
+      window.addEventListener(
+        "mousemove",
+        (event) => {
+          pointer.x = event.clientX;
+          pointer.y = event.clientY;
+        },
+        { passive: true }
+      );
+      document.addEventListener("mouseleave", () => {
+        pointer.x = null;
+        pointer.y = null;
+      });
+
+      resize();
+      if (!reduceMotion) draw(false);
+    })();
+  </script>
+</body>
+</html>
